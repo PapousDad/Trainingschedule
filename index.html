@@ -1,0 +1,881 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trainingsschema</title>
+<!-- PWA Meta -->
+<meta name="theme-color" content="#1a3a5c">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Trainingsschema">
+<link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.31/jspdf.plugin.autotable.min.js"></script>
+<style>
+:root {
+  --primary: #1a3a5c;
+  --primary-light: #2c5f8a;
+  --accent: #5ba4d9;
+  --accent-light: #8ec5eb;
+  --accent-lighter: #c4e1f5;
+  --bg: #f0f6fb;
+  --bg-card: #ffffff;
+  --text: #1a2a3a;
+  --text-light: #4a6a8a;
+  --border: #d0e0ee;
+  --warning: #c47a1a;
+  --white: #ffffff;
+  --shadow: 0 2px 8px rgba(26,58,92,0.08);
+  --shadow-lg: 0 4px 16px rgba(26,58,92,0.12);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body {
+  font-family:'Barlow Condensed',sans-serif;
+  background:var(--bg);
+  color:var(--text);
+  min-height:100vh;
+  -webkit-tap-highlight-color:transparent;
+}
+
+/* HEADER */
+.app-header {
+  background:linear-gradient(135deg,var(--primary),var(--primary-light));
+  color:var(--white);
+  padding:14px 20px;
+  position:sticky;top:0;z-index:100;
+  box-shadow:var(--shadow-lg);
+}
+.app-header h1 { font-size:22px;font-weight:700;letter-spacing:1px; }
+
+/* 1RM */
+.rm-section {
+  background:var(--bg-card);margin:10px 12px;border-radius:10px;padding:14px;box-shadow:var(--shadow);
+}
+.rm-header {
+  display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;
+}
+.rm-section h2 {
+  font-size:16px;font-weight:600;color:var(--primary);
+  display:flex;align-items:center;gap:8px;cursor:pointer;user-select:none;
+}
+.rm-section .toggle-arrow { transition:transform .2s;font-size:11px; }
+.rm-section .toggle-arrow.collapsed { transform:rotate(-90deg); }
+.rm-grid { display:grid;grid-template-columns:1fr 1fr;gap:8px; }
+.rm-item { display:flex;flex-direction:column;gap:3px; }
+.rm-item label { font-size:12px;font-weight:500;color:var(--text-light);text-transform:uppercase;letter-spacing:.5px; }
+.rm-item input {
+  font-family:'Barlow Condensed',sans-serif;font-size:17px;font-weight:600;
+  padding:8px 10px;border:2px solid var(--border);border-radius:8px;
+  background:var(--bg);color:var(--primary);width:100%;text-align:center;
+}
+.rm-item input:focus { outline:none;border-color:var(--accent); }
+.rm-item input::placeholder { color:#aac;font-weight:300; }
+.rm-item .kg-label { font-size:11px;color:var(--text-light);text-align:center; }
+.rm-content.hidden { display:none; }
+
+/* WEEK NAV */
+.week-nav {
+  display:flex;align-items:center;justify-content:center;gap:12px;
+  padding:10px 16px;background:var(--bg-card);margin:0 12px;border-radius:10px;
+  box-shadow:var(--shadow);margin-top:10px;
+}
+.week-nav button {
+  font-family:'Barlow Condensed',sans-serif;
+  width:44px;height:44px;border-radius:50%;border:2px solid var(--accent);
+  background:var(--white);color:var(--primary);font-size:20px;font-weight:700;
+  cursor:pointer;display:flex;align-items:center;justify-content:center;
+}
+.week-nav button:active { background:var(--accent);color:var(--white); }
+.week-nav button:disabled { opacity:.3;cursor:default; }
+.week-nav .week-title { text-align:center;flex:1; }
+.week-nav .week-title h2 { font-size:19px;font-weight:700;color:var(--primary); }
+.week-nav .week-info { font-size:13px;color:var(--primary-light);font-weight:500;margin-top:1px; }
+
+/* WEEK HEADER */
+.week-header-info {
+  margin:8px 12px 0;padding:10px 14px;
+  background:linear-gradient(135deg,var(--accent-lighter),var(--white));
+  border-radius:8px;border-left:4px solid var(--accent);
+  font-size:14px;line-height:1.6;
+}
+.week-header-info .strength-info { font-weight:600;color:var(--primary); }
+.week-header-info .gtg-info { font-weight:500;color:var(--primary-light); }
+.week-header-info .test-info {
+  font-size:13px;font-weight:600;color:var(--warning);margin-top:4px;
+  padding:3px 8px;background:rgba(196,122,26,0.08);border-radius:5px;display:inline-block;
+}
+.weights-preview { margin-top:6px;display:flex;flex-wrap:wrap;gap:5px; }
+.weight-badge {
+  font-size:12px;background:var(--white);border:1px solid var(--border);
+  padding:2px 7px;border-radius:5px;color:var(--primary);font-weight:500;
+}
+
+/* SCHEDULE TABLE */
+.schedule-container {
+  margin:10px 12px;background:var(--bg-card);border-radius:10px;
+  box-shadow:var(--shadow);overflow:hidden;
+}
+
+/* Day row — compact table-like layout */
+.day-row {
+  border-bottom:1px solid var(--border);
+  padding:8px 12px;
+}
+.day-row:last-child { border-bottom:none; }
+.day-row.today {
+  background:linear-gradient(90deg,rgba(91,164,217,0.08),rgba(91,164,217,0.02));
+  border-left:3px solid var(--accent);
+}
+.day-row.has-tempo-run {
+  border-left:3px solid var(--warning);
+}
+
+/* Top line: day + date + shift */
+.day-top {
+  display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;
+}
+.day-left { display:flex;align-items:baseline;gap:8px; }
+.day-name { font-size:16px;font-weight:700;color:var(--primary);min-width:70px; }
+.day-date { font-size:13px;color:var(--text-light); }
+.day-shift {
+  font-size:12px;font-weight:600;padding:2px 8px;border-radius:12px;
+  text-transform:uppercase;letter-spacing:.3px;white-space:nowrap;
+}
+.shift-7-19 { background:#e8f5e9;color:#2e7d32; }
+.shift-corvee { background:#fff3e0;color:#e65100; }
+.shift-nacht-op { background:#e3f2fd;color:#1565c0; }
+.shift-nacht-af { background:#f3e5f5;color:#7b1fa2; }
+.shift-rust-1 { background:#e0f2f1;color:#00695c; }
+.shift-rust-2 { background:#fce4ec;color:#c62828; }
+
+/* Controls row: Type + Inhoud side by side */
+.day-controls {
+  display:flex;flex-wrap:wrap;gap:6px;align-items:center;
+}
+.day-controls select, .day-controls .time-input {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:14px;font-weight:500;
+  padding:8px 10px;border:2px solid var(--border);border-radius:7px;
+  background:var(--bg);color:var(--text);cursor:pointer;
+  appearance:none;-webkit-appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg width='10' height='6' viewBox='0 0 10 6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M1 1l4 4 4-4' stroke='%234a6a8a' stroke-width='1.5' fill='none'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 8px center;
+  min-height:40px;
+}
+.day-controls select:focus, .day-controls .time-input:focus {
+  outline:none;border-color:var(--accent);
+}
+.sel-type { flex:1;min-width:120px;max-width:180px; }
+.sel-inhoud { flex:1;min-width:130px;max-width:200px; }
+.sel-interval { flex:1;min-width:140px;max-width:220px; }
+.time-input {
+  width:70px;text-align:center;background-image:none;cursor:text;flex:none;
+}
+.time-input::placeholder { color:#bbb; }
+.time-label { font-size:11px;color:var(--text-light);flex:none; }
+
+/* Tempo run badge */
+.tempo-run-badge {
+  font-size:12px;font-weight:600;color:var(--warning);
+  background:rgba(196,122,26,0.1);padding:2px 8px;border-radius:5px;
+}
+
+/* Training detail */
+.training-detail {
+  margin-top:6px;padding:8px 10px;
+  background:linear-gradient(135deg,var(--accent-lighter),#f0f6fb);
+  border-radius:6px;font-size:13px;line-height:1.5;color:var(--primary);
+  animation:fadeIn .2s ease;
+}
+@keyframes fadeIn { from{opacity:0;transform:translateY(-3px)} to{opacity:1;transform:translateY(0)} }
+.training-detail .detail-title { font-weight:700;font-size:14px;margin-bottom:4px; }
+.training-detail .exercise-line { padding:1px 0; }
+.training-detail .weight-calc { font-weight:600;color:var(--accent); }
+
+/* PDF button */
+/* Clear buttons */
+.clear-btn {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:12px;font-weight:500;
+  padding:3px 10px;border:1px solid var(--border);border-radius:5px;
+  background:var(--bg);color:var(--text-light);cursor:pointer;
+  margin-left:auto;
+}
+.clear-btn:active { background:var(--border); }
+
+/* Action row */
+.action-row {
+  margin:10px 12px;display:flex;gap:8px;
+}
+.pdf-btn {
+  font-family:'Barlow Condensed',sans-serif;
+  flex:1;padding:12px 16px;
+  background:linear-gradient(135deg,var(--primary),var(--primary-light));
+  color:var(--white);border:none;border-radius:10px;
+  font-size:15px;font-weight:600;cursor:pointer;text-align:center;
+  min-height:44px;box-shadow:var(--shadow);
+}
+.pdf-btn:active { opacity:.8; }
+.clear-trainingen-btn {
+  font-family:'Barlow Condensed',sans-serif;
+  padding:12px 16px;
+  background:var(--white);border:2px solid var(--border);border-radius:10px;
+  color:var(--text-light);font-size:14px;font-weight:600;cursor:pointer;
+  text-align:center;min-height:44px;white-space:nowrap;
+}
+.clear-trainingen-btn:active { background:var(--bg);border-color:var(--text-light); }
+
+/* Confirm overlay */
+.confirm-overlay {
+  position:fixed;top:0;left:0;right:0;bottom:0;
+  background:rgba(0,0,0,0.4);z-index:999;
+  display:flex;align-items:center;justify-content:center;
+  animation:fadeIn .15s ease;
+}
+.confirm-box {
+  background:var(--white);border-radius:12px;padding:24px;
+  max-width:320px;width:90%;box-shadow:var(--shadow-lg);text-align:center;
+}
+.confirm-box p {
+  font-size:16px;font-weight:500;color:var(--text);margin-bottom:16px;
+}
+.confirm-btns { display:flex;gap:10px;justify-content:center; }
+.confirm-btns button {
+  font-family:'Barlow Condensed',sans-serif;
+  font-size:15px;font-weight:600;padding:10px 24px;border-radius:8px;
+  border:none;cursor:pointer;min-height:44px;min-width:100px;
+}
+.confirm-yes {
+  background:var(--primary);color:var(--white);
+}
+.confirm-no {
+  background:var(--bg);color:var(--text);border:1px solid var(--border) !important;
+}
+
+.app-footer { text-align:center;padding:16px;font-size:11px;color:var(--text-light);opacity:.5; }
+
+/* OVERZICHT */
+.week-overview {
+  border-top:2px solid var(--accent);
+  padding:12px 14px;
+  background:linear-gradient(135deg,#e8f0f8,var(--white));
+}
+.week-overview h3 {
+  font-size:15px;font-weight:700;color:var(--primary);margin-bottom:8px;
+  text-transform:uppercase;letter-spacing:.5px;
+}
+.overview-empty {
+  font-size:13px;color:var(--text-light);font-style:italic;
+}
+.overview-grid {
+  display:grid;grid-template-columns:1fr 1fr;gap:8px;
+}
+.overview-card {
+  background:var(--white);border:1px solid var(--border);border-radius:8px;
+  padding:8px 10px;
+}
+.overview-card .ov-label {
+  font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;
+  color:var(--text-light);margin-bottom:2px;
+}
+.overview-card .ov-value {
+  font-size:18px;font-weight:700;color:var(--primary);
+}
+.overview-card .ov-value.small { font-size:14px;font-weight:500; }
+.overview-list {
+  margin-top:8px;
+}
+.overview-list-item {
+  display:flex;justify-content:space-between;align-items:center;
+  padding:5px 0;border-bottom:1px solid var(--border);
+  font-size:13px;
+}
+.overview-list-item:last-child { border-bottom:none; }
+.ov-day { font-weight:600;color:var(--primary);min-width:60px; }
+.ov-type { color:var(--text-light);flex:1;margin:0 6px; }
+.ov-inhoud { font-weight:500;color:var(--primary); }
+.ov-tijd { font-weight:500;color:var(--accent);min-width:50px;text-align:right; }
+
+/* Desktop */
+@media(min-width:768px){
+  .app-header { padding:16px 32px; }
+  .app-header h1 { font-size:26px; }
+  .rm-section,.week-nav,.week-header-info,.schedule-container { margin-left:auto;margin-right:auto;max-width:860px; }
+  .action-row { max-width:860px;margin-left:auto;margin-right:auto; }
+  .rm-grid { grid-template-columns:1fr 1fr 1fr 1fr; }
+  .day-name { min-width:90px; }
+  .sel-type { max-width:200px; }
+  .sel-inhoud { max-width:220px; }
+}
+</style>
+</head>
+<body>
+
+<div class="app-header">
+  <h1>TRAININGSSCHEMA</h1>
+</div>
+
+<!-- 1RM INPUT -->
+<div class="rm-section">
+  <div class="rm-header">
+    <h2 onclick="toggleRM()">
+      <span class="toggle-arrow" id="rmArrow">&#9660;</span>
+      1 Rep Max Gewichten (kg)
+    </h2>
+    <button class="clear-btn" onclick="clearRM()">Maak leeg</button>
+  </div>
+  <div class="rm-content" id="rmContent">
+    <div class="rm-grid">
+      <div class="rm-item">
+        <label>Squat</label>
+        <input type="number" id="rm-squat" placeholder="kg" oninput="updateRM()">
+        <div class="kg-label">1RM in kg</div>
+      </div>
+      <div class="rm-item">
+        <label>Bench Press</label>
+        <input type="number" id="rm-bench" placeholder="kg" oninput="updateRM()">
+        <div class="kg-label">1RM in kg</div>
+      </div>
+      <div class="rm-item">
+        <label>Deadlift</label>
+        <input type="number" id="rm-deadlift" placeholder="kg" oninput="updateRM()">
+        <div class="kg-label">1RM in kg</div>
+      </div>
+      <div class="rm-item">
+        <label>Pull Up</label>
+        <input type="number" id="rm-pullup" placeholder="kg" oninput="updateRM()">
+        <div class="kg-label">bodyweight / extra</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- WEEK NAV -->
+<div class="week-nav">
+  <button id="prevBtn" onclick="changeWeek(-1)">&#9664;</button>
+  <div class="week-title">
+    <h2 id="weekTitle">Week 1</h2>
+    <div class="week-info" id="weekDates"></div>
+  </div>
+  <button id="nextBtn" onclick="changeWeek(1)">&#9654;</button>
+</div>
+
+<!-- WEEK HEADER -->
+<div class="week-header-info" id="weekHeaderInfo"></div>
+
+<!-- SCHEDULE -->
+<div class="schedule-container" id="scheduleContainer"></div>
+
+<!-- ACTIONS -->
+<div class="action-row">
+  <button class="pdf-btn" onclick="downloadPDF()">Download overzicht (PDF)</button>
+  <button class="clear-trainingen-btn" onclick="clearTrainingen()">Maak alle trainingen leeg</button>
+</div>
+
+<div class="app-footer">Tactical Barbell &mdash; Fighter Protocol</div>
+
+<script>
+// ===== DATA =====
+const START_DATE = new Date(2026, 3, 6); // 06/04/2026
+const SHIFT_ROTATION = ['7-19','Corvee','Nacht op','Nacht af','Rust 1','Rust 2'];
+// 06/04/2026 = Rust 1 (index 4), so offset = 4
+const SHIFT_OFFSET = 4;
+const DAY_NAMES = ['Zondag','Maandag','Dinsdag','Woensdag','Donderdag','Vrijdag','Zaterdag'];
+
+const WEEK_STRENGTH = [
+  {pct:75, sets:'3-5', reps:5},
+  {pct:80, sets:'3-5', reps:5},
+  {pct:90, sets:'3-5', reps:3},
+  {pct:75, sets:'3-5', reps:5},
+  {pct:80, sets:'3-5', reps:5},
+  {pct:90, sets:'3-5', reps:3},
+];
+
+const GTG = [
+  {sets:5,reps:20},{sets:5,reps:22},{sets:5,reps:25},
+  {sets:6,reps:25},{sets:6,reps:27},{sets:6,reps:30},
+];
+
+const HR_ZONE2_DURATION = [60,63,60,66,69,60];
+
+const TEST_MOMENTS = {
+  0: ['Testmoment: 5 km tempo run (gepland op Rust 2)'],
+  2: ['Testmoment: Push-up test (max)','Testmoment: Pull-up test (max)'],
+  5: ['Testmoment: Push-up test (max)','Testmoment: Pull-up test (max)','Testmoment: 1 Rep Max test','Testmoment: 5 km tempo run (gepland op Rust 2)'],
+};
+
+const INTERVAL_OPTIONS = [
+  {name:'Hyrox', desc:'Hyrox wedstrijdtraining'},
+  {name:'4x4x4 Norwegian Style', desc:'4x4 minuten intervallen, Norwegian methode'},
+  {name:'WOD I', desc:'100 air squats / 80 lunges / 60 sit ups / 40 push ups / 20 burpees / 10 pull ups / 20 burpees / 40 push ups / 60 sit ups / 80 lunges / 100 air squats'},
+  {name:'Tempo Run', desc:'2x 15 min, 166-180 bpm'},
+  {name:'HIC 1: Connaught', desc:'10 burpees - 100m sprint - 9 burpees - 100m sprint - afbouwen tot 1 burpee'},
+  {name:'HIC 2: BOO', desc:'30 KB swings - 800m sprint - 3 min rust. 5 Rondes'},
+  {name:'HIC 3: Meat Eater', desc:'100m sprint - 20 KB swings. 10 Rondes'},
+  {name:'HIC 4: Meat Eater II', desc:'10 KB swings - 10 burpees - 60 sec rust. 10 Rondes'},
+  {name:'HIC 5: Hill Sprints', desc:'Hill sprint - 10 KB swings - wandel terug - 1-2 min rust. 10 Rondes'},
+  {name:'HIC 6: 5 km Tempo Run', desc:'5 km tempo run op tijd'},
+];
+
+const EXERCISES = ['Squat','Bench Press','Deadlift','Pull Up'];
+const SE_EXERCISES = ['Push ups','Goblet squats','Barbell Rows','Kettlebell swings','Sit ups'];
+
+let currentWeek = 0;
+let rmValues = {squat:0,bench:0,deadlift:0,pullup:0};
+let trainingSelections = {};
+
+// ===== INIT =====
+function init() {
+  loadFromStorage();
+  // Auto-fill 5km tempo run on Rust 2 in week 1 and 6
+  autoFillTempoRun();
+  renderWeek();
+  updateNavButtons();
+}
+
+function autoFillTempoRun() {
+  // Find the first "Rust 2" day in week 0 and week 5
+  [0,5].forEach(w => {
+    for (let d = 0; d < 7; d++) {
+      const date = getDateForDay(w, d);
+      const shift = getShift(w, d);
+      if (shift === 'Rust 2') {
+        const dk = dateKey(date);
+        if (!trainingSelections[dk] || !trainingSelections[dk].type) {
+          trainingSelections[dk] = {
+            type: 'Conditietraining',
+            inhoud: 'Interval',
+            interval: '9', // HIC 6: 5km tempo run
+            tijd: '',
+            autoFilled: true
+          };
+        }
+        break;
+      }
+    }
+  });
+  saveToStorage();
+}
+
+// ===== STORAGE =====
+function saveToStorage() {
+  try {
+    localStorage.setItem('tb_rm', JSON.stringify(rmValues));
+    localStorage.setItem('tb_selections', JSON.stringify(trainingSelections));
+  } catch(e) {}
+}
+function loadFromStorage() {
+  try {
+    const rm = JSON.parse(localStorage.getItem('tb_rm'));
+    if (rm) {
+      rmValues = rm;
+      document.getElementById('rm-squat').value = rm.squat || '';
+      document.getElementById('rm-bench').value = rm.bench || '';
+      document.getElementById('rm-deadlift').value = rm.deadlift || '';
+      document.getElementById('rm-pullup').value = rm.pullup || '';
+    }
+    const sel = JSON.parse(localStorage.getItem('tb_selections'));
+    if (sel) trainingSelections = sel;
+  } catch(e) {}
+}
+
+// ===== RM =====
+function updateRM() {
+  rmValues.squat = parseFloat(document.getElementById('rm-squat').value) || 0;
+  rmValues.bench = parseFloat(document.getElementById('rm-bench').value) || 0;
+  rmValues.deadlift = parseFloat(document.getElementById('rm-deadlift').value) || 0;
+  rmValues.pullup = parseFloat(document.getElementById('rm-pullup').value) || 0;
+  saveToStorage();
+  renderWeek();
+}
+
+function toggleRM() {
+  document.getElementById('rmContent').classList.toggle('hidden');
+  document.getElementById('rmArrow').classList.toggle('collapsed');
+}
+
+function calcWeight(rm, pct) {
+  if (!rm) return '-';
+  return (Math.round(rm * pct / 100 * 2) / 2) + ' kg';
+}
+
+// ===== WEEK NAV =====
+function changeWeek(dir) {
+  currentWeek = Math.max(0, Math.min(5, currentWeek + dir));
+  renderWeek();
+  updateNavButtons();
+}
+function updateNavButtons() {
+  document.getElementById('prevBtn').disabled = currentWeek === 0;
+  document.getElementById('nextBtn').disabled = currentWeek === 5;
+}
+
+// ===== DATE =====
+function getDateForDay(wk, day) {
+  const d = new Date(START_DATE);
+  d.setDate(d.getDate() + wk * 7 + day);
+  return d;
+}
+function formatDate(d) {
+  return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0') + '/' + d.getFullYear();
+}
+function formatDateShort(d) {
+  return String(d.getDate()).padStart(2,'0') + '/' + String(d.getMonth()+1).padStart(2,'0');
+}
+function dateKey(d) {
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function getShift(wk, day) {
+  return SHIFT_ROTATION[(wk * 7 + day + SHIFT_OFFSET) % 6];
+}
+function getShiftClass(s) {
+  return 'shift-' + s.toLowerCase().replace(/\s+/g,'-');
+}
+
+// ===== RENDER =====
+function renderWeek() {
+  const w = currentWeek;
+  const ws = WEEK_STRENGTH[w];
+  const gtg = GTG[w];
+  const d0 = getDateForDay(w,0), d6 = getDateForDay(w,6);
+
+  document.getElementById('weekTitle').textContent = 'Week ' + (w+1);
+  document.getElementById('weekDates').textContent = formatDate(d0) + ' - ' + formatDate(d6);
+
+  // Header
+  let hdr = '';
+  hdr += '<div class="strength-info">Kracht: '+ws.sets+' sets x '+ws.reps+' herhalingen @ '+ws.pct+'% van 1RM</div>';
+  hdr += '<div class="gtg-info">Grease the Groove: '+gtg.sets+' sets van '+gtg.reps+' push ups (dagelijks)</div>';
+
+  if (rmValues.squat||rmValues.bench||rmValues.deadlift||rmValues.pullup) {
+    hdr += '<div class="weights-preview">';
+    if (rmValues.squat) hdr += '<span class="weight-badge">SQ: '+calcWeight(rmValues.squat,ws.pct)+'</span>';
+    if (rmValues.bench) hdr += '<span class="weight-badge">BP: '+calcWeight(rmValues.bench,ws.pct)+'</span>';
+    if (rmValues.deadlift) hdr += '<span class="weight-badge">DL: '+calcWeight(rmValues.deadlift,ws.pct)+'</span>';
+    if (rmValues.pullup) hdr += '<span class="weight-badge">PU: '+calcWeight(rmValues.pullup,ws.pct)+'</span>';
+    hdr += '</div>';
+  }
+
+  if (TEST_MOMENTS[w]) {
+    TEST_MOMENTS[w].forEach(t => { hdr += '<div class="test-info">'+t+'</div> '; });
+  }
+
+  document.getElementById('weekHeaderInfo').innerHTML = hdr;
+
+  // Days
+  const today = new Date(); today.setHours(0,0,0,0);
+  let html = '';
+
+  for (let d = 0; d < 7; d++) {
+    const date = getDateForDay(w,d);
+    const dk = dateKey(date);
+    const shift = getShift(w,d);
+    const dayName = DAY_NAMES[date.getDay()];
+    const isToday = date.getTime() === today.getTime();
+    const sel = trainingSelections[dk] || {};
+    const isTempoRunAuto = sel.autoFilled;
+
+    html += '<div class="day-row'+(isToday?' today':'')+(isTempoRunAuto?' has-tempo-run':'')+'">';
+
+    // Top line
+    html += '<div class="day-top">';
+    html += '<div class="day-left"><span class="day-name">'+dayName+'</span><span class="day-date">'+formatDateShort(date)+'</span></div>';
+    html += '<span class="day-shift '+getShiftClass(shift)+'">'+shift+'</span>';
+    html += '</div>';
+
+    // Controls: Type + Inhoud side by side, plus interval + tijd on same row if needed
+    html += '<div class="day-controls">';
+
+    // Type
+    html += '<select class="sel-type" onchange="setType(\''+dk+'\',this.value)">';
+    html += '<option value="">- Type -</option>';
+    html += '<option value="Krachttraining"'+(sel.type==='Krachttraining'?' selected':'')+'>Krachttraining</option>';
+    html += '<option value="Conditietraining"'+(sel.type==='Conditietraining'?' selected':'')+'>Conditietraining</option>';
+    html += '</select>';
+
+    // Inhoud
+    html += '<select class="sel-inhoud" onchange="setInhoud(\''+dk+'\',this.value)">';
+    html += '<option value="">- Inhoud -</option>';
+    if (sel.type === 'Krachttraining') {
+      html += '<option value="Krachttraining"'+(sel.inhoud==='Krachttraining'?' selected':'')+'>Krachttraining (Fighter)</option>';
+      html += '<option value="Krachtuithouding"'+(sel.inhoud==='Krachtuithouding'?' selected':'')+'>Krachtuithouding</option>';
+    } else if (sel.type === 'Conditietraining') {
+      html += '<option value="HR Zone 2"'+(sel.inhoud==='HR Zone 2'?' selected':'')+'>Heart Rate Zone 2</option>';
+      html += '<option value="Interval"'+(sel.inhoud==='Interval'?' selected':'')+'>Interval</option>';
+    }
+    html += '</select>';
+
+    // Interval variant
+    if (sel.inhoud === 'Interval') {
+      html += '<select class="sel-interval" onchange="setInterval(\''+dk+'\',this.value)">';
+      html += '<option value="">- Variant -</option>';
+      INTERVAL_OPTIONS.forEach((opt,i) => {
+        html += '<option value="'+i+'"'+(sel.interval==i?' selected':'')+'>'+opt.name+'</option>';
+      });
+      html += '</select>';
+    }
+
+    // Tijd — only for conditietraining
+    if (sel.type === 'Conditietraining' && sel.inhoud) {
+      if (sel.inhoud === 'HR Zone 2') {
+        html += '<span class="time-label">km/u</span>';
+        html += '<input type="number" class="time-input" placeholder="km/u" value="'+(sel.tijd||'')+'" onchange="setTijd(\''+dk+'\',this.value)">';
+      } else if (sel.inhoud === 'Interval') {
+        html += '<span class="time-label">min</span>';
+        html += '<input type="number" class="time-input" placeholder="min" value="'+(sel.tijd||'')+'" onchange="setTijd(\''+dk+'\',this.value)">';
+      }
+    }
+
+    html += '</div>'; // day-controls
+
+    // Detail
+    html += renderDetail(w, sel);
+
+    html += '</div>'; // day-row
+  }
+
+  // ===== OVERZICHT =====
+  html += '<div class="week-overview">';
+  html += '<h3>Overzicht Week '+(w+1)+'</h3>';
+
+  // Collect filled days
+  let filledDays = [];
+  let countKracht = 0, countConditie = 0, countSE = 0;
+  for (let d = 0; d < 7; d++) {
+    const date = getDateForDay(w,d);
+    const dk = dateKey(date);
+    const sel = trainingSelections[dk];
+    if (sel && sel.type && sel.inhoud) {
+      const dayName = DAY_NAMES[date.getDay()];
+      let inhoudLabel = sel.inhoud;
+      if (sel.inhoud === 'Interval' && sel.interval !== undefined && sel.interval !== '') {
+        inhoudLabel = INTERVAL_OPTIONS[sel.interval].name;
+      }
+      if (sel.inhoud === 'HR Zone 2') inhoudLabel = 'HR Zone 2';
+      if (sel.inhoud === 'Krachttraining') inhoudLabel = 'Fighter ('+ws.pct+'%)';
+
+      let tijdLabel = '';
+      if (sel.type === 'Conditietraining' && sel.tijd) {
+        tijdLabel = sel.inhoud === 'HR Zone 2' ? sel.tijd+' km/u' : sel.tijd+' min';
+      }
+
+      filledDays.push({dayName, type:sel.type, inhoud:inhoudLabel, tijd:tijdLabel});
+      if (sel.type === 'Krachttraining' && sel.inhoud === 'Krachttraining') countKracht++;
+      if (sel.type === 'Krachttraining' && sel.inhoud === 'Krachtuithouding') countSE++;
+      if (sel.type === 'Conditietraining') countConditie++;
+    }
+  }
+
+  if (filledDays.length === 0) {
+    html += '<div class="overview-empty">Nog geen trainingen ingepland deze week.</div>';
+  } else {
+    // Summary cards
+    html += '<div class="overview-grid">';
+    html += '<div class="overview-card"><div class="ov-label">Totaal sessies</div><div class="ov-value">'+filledDays.length+'</div></div>';
+    html += '<div class="overview-card"><div class="ov-label">Kracht / Conditie</div><div class="ov-value">'+
+      (countKracht+countSE)+' / '+countConditie+'</div></div>';
+    html += '</div>';
+
+    // Detail list
+    html += '<div class="overview-list">';
+    filledDays.forEach(fd => {
+      html += '<div class="overview-list-item">';
+      html += '<span class="ov-day">'+fd.dayName+'</span>';
+      html += '<span class="ov-inhoud">'+fd.inhoud+'</span>';
+      html += '<span class="ov-tijd">'+fd.tijd+'</span>';
+      html += '</div>';
+    });
+    html += '</div>';
+  }
+
+  html += '</div>'; // week-overview
+
+  document.getElementById('scheduleContainer').innerHTML = html;
+}
+
+function renderDetail(weekIdx, sel) {
+  if (!sel.type || !sel.inhoud) return '';
+  const ws = WEEK_STRENGTH[weekIdx];
+  let h = '<div class="training-detail">';
+
+  if (sel.inhoud === 'Krachttraining') {
+    h += '<div class="detail-title">Fighter — '+ws.sets+' sets x '+ws.reps+' reps @ '+ws.pct+'%</div>';
+    EXERCISES.forEach(ex => {
+      const k = ex==='Squat'?'squat':ex==='Bench Press'?'bench':ex==='Deadlift'?'deadlift':'pullup';
+      const wt = rmValues[k] ? calcWeight(rmValues[k],ws.pct) : '- kg';
+      if (ex === 'Pull Up') {
+        h += '<div class="exercise-line">&#8226; '+ex+' (bodyweight): <span class="weight-calc">'+wt+'</span></div>';
+      } else {
+        h += '<div class="exercise-line">&#8226; '+ex+': <span class="weight-calc">'+wt+'</span></div>';
+      }
+    });
+  } else if (sel.inhoud === 'Krachtuithouding') {
+    h += '<div class="detail-title">Krachtuithouding — 3 rondes x 50 herhalingen</div>';
+    SE_EXERCISES.forEach(ex => { h += '<div class="exercise-line">&#8226; '+ex+'</div>'; });
+  } else if (sel.inhoud === 'HR Zone 2') {
+    const dur = HR_ZONE2_DURATION[weekIdx];
+    h += '<div class="detail-title">Heart Rate Zone 2 — Aeroob</div>';
+    h += '<div class="exercise-line">Duur: <span class="weight-calc">'+dur+' minuten</span>'+((weekIdx===2||weekIdx===5)?' (deload week)':'')+'</div>';
+  } else if (sel.inhoud === 'Interval') {
+    if (sel.interval !== undefined && sel.interval !== '') {
+      const opt = INTERVAL_OPTIONS[sel.interval];
+      h += '<div class="detail-title">'+opt.name+'</div>';
+      h += '<div class="exercise-line">'+opt.desc+'</div>';
+    } else {
+      h += '<div class="detail-title">Interval — Kies een variant</div>';
+    }
+  }
+
+  h += '</div>';
+  return h;
+}
+
+// ===== SELECTION HANDLERS =====
+function setType(dk, val) {
+  if (!trainingSelections[dk]) trainingSelections[dk] = {};
+  trainingSelections[dk].type = val;
+  trainingSelections[dk].inhoud = '';
+  trainingSelections[dk].interval = '';
+  trainingSelections[dk].tijd = '';
+  delete trainingSelections[dk].autoFilled;
+  if (!val) delete trainingSelections[dk];
+  saveToStorage(); renderWeek();
+}
+function setInhoud(dk, val) {
+  if (!trainingSelections[dk]) trainingSelections[dk] = {};
+  trainingSelections[dk].inhoud = val;
+  trainingSelections[dk].interval = '';
+  delete trainingSelections[dk].autoFilled;
+  saveToStorage(); renderWeek();
+}
+function setInterval(dk, val) {
+  if (!trainingSelections[dk]) trainingSelections[dk] = {};
+  trainingSelections[dk].interval = val;
+  delete trainingSelections[dk].autoFilled;
+  saveToStorage(); renderWeek();
+}
+function setTijd(dk, val) {
+  if (!trainingSelections[dk]) trainingSelections[dk] = {};
+  trainingSelections[dk].tijd = val;
+  saveToStorage();
+}
+
+// ===== CONFIRM DIALOG =====
+function showConfirm(msg, onYes) {
+  const overlay = document.createElement('div');
+  overlay.className = 'confirm-overlay';
+  overlay.innerHTML = '<div class="confirm-box"><p>'+msg+'</p><div class="confirm-btns">'
+    +'<button class="confirm-no" onclick="this.closest(\'.confirm-overlay\').remove()">Annuleer</button>'
+    +'<button class="confirm-yes" id="confirmYesBtn">Ja, wissen</button>'
+    +'</div></div>';
+  document.body.appendChild(overlay);
+  document.getElementById('confirmYesBtn').onclick = function() {
+    overlay.remove();
+    onYes();
+  };
+  overlay.addEventListener('click', function(e) {
+    if (e.target === overlay) overlay.remove();
+  });
+}
+
+// ===== CLEAR =====
+function clearRM() {
+  showConfirm('Alle 1RM gewichten wissen?', function() {
+    rmValues = {squat:0,bench:0,deadlift:0,pullup:0};
+    document.getElementById('rm-squat').value = '';
+    document.getElementById('rm-bench').value = '';
+    document.getElementById('rm-deadlift').value = '';
+    document.getElementById('rm-pullup').value = '';
+    saveToStorage();
+    renderWeek();
+  });
+}
+function clearTrainingen() {
+  showConfirm('Alle trainingen van alle 6 weken wissen?', function() {
+    trainingSelections = {};
+    autoFillTempoRun();
+    saveToStorage();
+    renderWeek();
+  });
+}
+
+// ===== PDF =====
+function downloadPDF() {
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF();
+
+  doc.setFont('helvetica','bold');
+  doc.setFontSize(16);
+  doc.text('Trainingsschema — Overzicht', 14, 18);
+  doc.setFontSize(9);
+  doc.setFont('helvetica','normal');
+  doc.text('Tactical Barbell — Fighter Protocol (6 weken)', 14, 25);
+
+  const rows = [];
+  for (let w = 0; w < 6; w++) {
+    const ws = WEEK_STRENGTH[w];
+    for (let d = 0; d < 7; d++) {
+      const date = getDateForDay(w,d);
+      const dk = dateKey(date);
+      const sel = trainingSelections[dk];
+      if (!sel || !sel.type) continue;
+
+      let inhoudStr = sel.inhoud || '';
+      if (sel.inhoud === 'Interval' && sel.interval !== undefined && sel.interval !== '') {
+        inhoudStr = INTERVAL_OPTIONS[sel.interval].name;
+      }
+      if (sel.inhoud === 'Krachttraining') {
+        inhoudStr = 'Fighter ('+ws.pct+'% 1RM)';
+      }
+
+      let tijdStr = '';
+      if (sel.type === 'Conditietraining' && sel.tijd) {
+        tijdStr = sel.inhoud === 'HR Zone 2' ? sel.tijd + ' km/u' : sel.tijd + ' min';
+      }
+
+      rows.push([
+        'W'+(w+1),
+        DAY_NAMES[date.getDay()],
+        formatDate(date),
+        getShift(w,d),
+        sel.type,
+        inhoudStr,
+        tijdStr
+      ]);
+    }
+  }
+
+  if (rows.length === 0) {
+    doc.setFontSize(11);
+    doc.text('Geen trainingen geselecteerd.', 14, 36);
+  } else {
+    doc.autoTable({
+      startY: 30,
+      head: [['Week','Dag','Datum','Shift','Type','Inhoud','Tijd']],
+      body: rows,
+      styles: {font:'helvetica',fontSize:8,cellPadding:2},
+      headStyles: {fillColor:[26,58,92],fontSize:9},
+      columnStyles: {
+        0:{cellWidth:14},1:{cellWidth:24},2:{cellWidth:24},3:{cellWidth:20},
+        4:{cellWidth:28},5:{cellWidth:50},6:{cellWidth:18}
+      }
+    });
+  }
+
+  doc.save('trainingsschema_overzicht.pdf');
+}
+
+// ===== PWA SERVICE WORKER =====
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw.js');
+}
+
+// ===== START =====
+init();
+</script>
+</body>
+</html>
